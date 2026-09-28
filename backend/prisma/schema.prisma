@@ -1,0 +1,247 @@
+// Prisma schema for freelance marketplace — MongoDB via Prisma ORM
+// Quickstart: set DATABASE_URL + MONGODB_URL, then `bunx prisma generate` and `bunx prisma db push`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  client
+  freelancer
+  admin
+}
+
+enum BudgetType {
+  fixed
+  hourly
+}
+
+enum ProposalStatus {
+  pending
+  accepted
+  rejected
+}
+
+enum MilestoneStatus {
+  unfunded
+  funded
+  submitted
+  approved
+  disputed
+  released
+}
+
+model User {
+  id                    String    @id @default(auto()) @map("_id") @db.ObjectId
+  name                  String?
+  email                 String?   @unique
+  emailVerified         DateTime?
+  image                 String?
+  password              String? // hashed for Credentials; null for OAuth
+  role                  Role      @default(client)
+  onboardingCompleted   Boolean   @default(false)
+  onboardingCompletedAt DateTime?
+  // Stripe Connect verification (freelancer — to receive payouts)
+  stripeAccountId         String?
+  stripeDetailsSubmitted  Boolean   @default(false)
+  stripeChargesEnabled    Boolean   @default(false)
+  stripePayoutsEnabled    Boolean   @default(false)
+  stripeVerified          Boolean   @default(false)
+  stripeVerifiedAt        DateTime?
+  // Stripe Customer verification (client — to make payments via saved card)
+  stripeCustomerId        String?
+  stripePaymentMethodId   String?
+  stripeCardBrand         String?
+  stripeCardLast4         String?
+  stripePaymentVerified   Boolean   @default(false)
+  stripePaymentVerifiedAt DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  // Auth.js relations
+  accounts Account[]
+  sessions Session[]
+
+  // Freelance marketplace relations
+  clientProfile           ClientProfile?
+  freelancerProfile       FreelancerProfile?
+  jobPostings             JobPosting[]       @relation("ClientJobs")
+  proposals               Proposal[]         @relation("FreelancerProposals")
+  contractsAsClient       Contract[]        @relation("ClientContracts")
+  contractsAsFreelancer   Contract[]        @relation("FreelancerContracts")
+  reviewsGiven            Review[]           @relation("ReviewAuthor")
+  reviewsReceived         Review[]           @relation("ReviewTarget")
+}
+
+// Auth.js adapter models — MongoDB (per https://authjs.dev/getting-started/adapters/prisma)
+model Account {
+  id                String  @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String  @db.ObjectId
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.String
+  access_token      String? @db.String
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.String
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionToken String   @unique
+  userId       String   @db.ObjectId
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model FreelancerProfile {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @unique @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String?
+  bio         String?
+  skills      String[] // skill tags
+  hourlyRate  Int?     // cents per hour
+  portfolio   String? // JSON or URL
+  location    String?
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ClientProfile {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @unique @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company   String?
+  bio       String?
+  location  String?
+  website   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id   String @id @default(auto()) @map("_id") @db.ObjectId
+  name String @unique
+  slug String @unique
+  jobs JobPosting[]
+}
+
+model JobPosting {
+  id          String     @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String
+  budgetType  BudgetType
+  budget      Int        // cents (fixed total or hourly rate)
+  skills      String[]
+  categoryId  String?    @db.ObjectId
+  category    Category?  @relation(fields: [categoryId], references: [id])
+  clientId    String     @db.ObjectId
+  client      User       @relation("ClientJobs", fields: [clientId], references: [id], onDelete: Cascade)
+  proposals   Proposal[]
+  contract    Contract?
+  milestones  Milestone[] @relation("JobMilestones") // client-defined, funded upfront via escrow
+  // Whole-job escrow (alternative to per-milestone funding; only unfunded/funded used)
+  // No @unique here: MongoDB unique indexes reject multiple nulls on existing docs
+  escrowStatus            MilestoneStatus @default(unfunded)
+  stripeCheckoutSessionId String?
+  stripePaymentIntentId   String?
+  fundedAt                DateTime?
+  isOpen      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Proposal {
+  id          String         @id @default(auto()) @map("_id") @db.ObjectId
+  coverLetter String
+  bidAmount   Int            // cents
+  duration    Int?           // days estimate
+  status      ProposalStatus @default(pending)
+  jobId       String         @db.ObjectId
+  job         JobPosting     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  freelancerId String        @db.ObjectId
+  freelancer   User          @relation("FreelancerProposals", fields: [freelancerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([jobId, freelancerId]) // one proposal per freelancer per job
+}
+
+model Contract {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  jobId        String    @unique @db.ObjectId
+  job          JobPosting @relation(fields: [jobId], references: [id])
+  proposalId   String    @unique @db.ObjectId
+  clientId     String    @db.ObjectId
+  client       User      @relation("ClientContracts", fields: [clientId], references: [id])
+  freelancerId String    @db.ObjectId
+  freelancer   User      @relation("FreelancerContracts", fields: [freelancerId], references: [id])
+  milestones   Milestone[]
+  isCompleted  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Milestone {
+  id          String          @id @default(auto()) @map("_id") @db.ObjectId
+  // Funded upfront on the job; moved to contract on hire (contract flow sets contractId later)
+  contractId  String?         @db.ObjectId
+  contract    Contract?       @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  jobId       String?         @db.ObjectId
+  job         JobPosting?     @relation("JobMilestones", fields: [jobId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  amount      Int             // cents — must match Stripe amount before webhook trusts update
+  status      MilestoneStatus @default(unfunded)
+  stripeCheckoutSessionId String? @unique // funding Checkout session (one active per milestone)
+  stripePaymentIntentId String? @unique
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model Review {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  rating     Int      // 1-5
+  comment    String?
+  authorId   String   @db.ObjectId
+  author     User     @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  targetId   String   @db.ObjectId
+  target     User     @relation("ReviewTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  contractId String   @db.ObjectId
+  createdAt  DateTime @default(now())
+
+  @@unique([authorId, contractId]) // one review per author per contract
+}
+
+model ActivityLog {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  actorId   String?  @db.ObjectId
+  action    String   // e.g. proposal.accepted, milestone.funded
+  entity    String   // e.g. Proposal, Milestone
+  entityId  String   @db.ObjectId
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+}

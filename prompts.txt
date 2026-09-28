@@ -1,0 +1,90 @@
+Let's begin by setting up our **Express** backend and configuring **Nodemon** for development. Express will power our REST API throughout this project, while Nodemon automatically restarts the server whenever we make changes, giving us a faster development workflow. We'll create our server entry point, configure the development scripts, and verify that our Express server is running successfully on port **5000** before we start building the freelance marketplace.
+
+Now that our Express server is up and running, let's configure the essential middleware that every production-ready backend should have. We'll load environment variables with Dotenv, secure our API using Helmet, configure CORS to safely handle requests from our frontend, enable Cookie Parser for authentication, and add Express middleware to parse incoming JSON and form data. By the end of this step, our backend will be secure, well-configured, and ready to start building features.
+
+With our middleware in place, the next step is setting up request logging for development. We'll use Morgan to log every incoming request, including methods like **GET**, **POST**, **PUT**, **PATCH**, and **DELETE**, along with their response status and execution time. This makes it much easier to monitor API activity, debug issues, and verify that our endpoints are working correctly as we build the application.
+
+set Auth.js in the backend: https://authjs.dev/getting-started/installation?framework=Express
+
+setup prisma orm + mongo db, use prisma markdown
+
+setup authjs prisma adapter using https://authjs.dev/getting-started/adapters/prisma
+
+build signup page, use design: https://cdn.dribbble.com/userupload/47657536/file/5b15e0f64c5f3e1ce87ccde34dc3b97e.png?resize=1024x768&vertical=center
+
+Read AGENTS.md on arranging files and folders and rearrange frontend/app/routes
+
+build signin page, use signup design.
+
+Let’s display the logged-in user on the home page. Also, once a user is logged in, they shouldn’t be able to access the authentication pages. Wrap the auth pages with a React Router layout to handle this behavior.
+
+Handle login with google, callback: http://localhost:5000/api/auth/callback/google, all auth are provided. read docs: https://authjs.dev/getting-started/providers/google?framework=Express
+
+Integrate toast- React-hot-toast(already installed), we should get a toast after every important action. Also fix signout - after clicking signout I can still see user details on the header.
+
+Help me choose the best theme for my projec except green
+
+Verify email using Resend when user uses email and password/creditials. To send Email use:
+resend RESEND_API_KEY added in the backend .env
+import { Resend } from 'resend';
+
+const resend = new Resend('re_xxxxxxxxx');
+   const FROM = "Resend <onboarding@resend.dev>";
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to: [to],
+    subject: `Subject`,
+    html, // Build a Custom Email Template
+  });
+
+If you want to avoid your email being displayed on the spam folder use
+"Resend <onboarding@resend.dev>"
+Also Resend only send email to the email that created the account, if you have not added your domain
+
+Let setup uploadthing: https://docs.uploadthing.com/backend-adapters/express UPLOADTHING_TOKEN already added
+ - we test on the next part - onboarding
+Every account must pass through onboarding stage except the admin, let setup onboarding for both client and freelacner - image profile, name, description etc 
+
+On onboarding when I select image nothing is happening but in the backend I get GET /api/uploadthing 200 36.366 ms - 587
+GET /api/uploadthing 200 47.565 ms - 587. Also on uploadthing dashboard no image.
+No image was uploaded even though onboarding was a success, - Let show the image upload progress - Uploadthing has this feature and after that display the uploaded image
+
+Uploadthing cors and unauthorized issues were fixed using Chatgpt => https://chatgpt.com/share/6ab133f0-ef18-83e9-82cf-f1c3bd129b23 
+
+Client layout. Use react-router layout to wrap all client routes and design and build a sidebar for the client - including links such as Dashboard, create Job, Jobs, Proposals etc
+- I didn't like the sidebar design use: https://cdn.dribbble.com/userupload/37449071/file/original-828b698a233caeb0b74b5df0c408e362.jpg?resize=752x&vertical=center and change the border
+
+Create job page with all relevant details. Create Job should have it know link.
+
+Jobs page with all jobs pagination, search and filters
+
+Handle Job edit, also give the client an option to change the availability of the job
+
+Handle Job Delete
+
+Verify User using Stripe, key are provided - STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PUBLIC_KEY Webhook using ngrok: https://unwavered-nash-geotactically.ngrok-free.dev/api/webhook/stripe
+
+
+I want to verify client(to be a verified client to make payment) and freelacner(verified to recieve payment)
+
+Fund Milestone using stripe.
+
+Follow client dashboard to build the freelacner
+
+Jobs Details Page
+
+Let allow freelancers to send/submit Proposals
+
+Let have proposal details section - freelancer details + proposal - use undocked sheet 
+
+On the sidebar update the current values of Proposals and jobs
+
+Client Accepting a proposal
+
+Client and freelancer setting page - where they can update there details.
+
+Set up Server-Sent Events (SSE) 
+
+Real-time notifications sound notification for new notification - dragon-studio-notification-sound-effect-372475.mp3
+
+Let build chat page where client and freelancer can have a conversation and share files. It should be a real-time chat using SSE, sound notification for new message - dragon-studio-notification-sound-effect-372475.mp3
