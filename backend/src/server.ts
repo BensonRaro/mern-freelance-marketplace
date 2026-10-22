@@ -16,6 +16,10 @@ import stripeRoutes from "./routes/stripe.routes.js";
 import milestoneRoutes from "./routes/milestone.routes.js";
 import proposalRoutes from "./routes/proposal.routes.js";
 import contractRoutes from "./routes/contract.routes.js";
+import messageRoutes from "./routes/message.routes.js";
+import reviewRoutes from "./routes/review.routes.js";
+import userRoutes from "./routes/user.routes.js";
+import notificationRoutes from "./routes/notification.routes.js";
 import eventsRoutes from "./routes/events.routes.js";
 import webhookRoutes from "./routes/webhook.routes.js";
 import { createRouteHandler } from "uploadthing/express";
@@ -46,15 +50,15 @@ app.use(
     origin: FRONTEND_URL,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "x-uploadthing-package",
-      "x-uploadthing-version",
-      "x-uploadthing-be-adapter",
-      "x-ut-identifier",
-      "stripe-signature",
-    ],
+    // allowedHeaders: [
+    //   "Content-Type",
+    //   "Authorization",
+    //   "x-uploadthing-package",
+    //   "x-uploadthing-version",
+    //   "x-uploadthing-be-adapter",
+    //   "x-ut-identifier",
+    //   "stripe-signature",
+    // ],
   }),
 );
 
@@ -93,6 +97,10 @@ app.use("/api/job-postings", jobRoutes);
 app.use("/api", milestoneRoutes);
 app.use("/api", proposalRoutes);
 app.use("/api", contractRoutes);
+app.use("/api", messageRoutes);
+app.use("/api", reviewRoutes);
+app.use("/api", userRoutes);
+app.use("/api", notificationRoutes);
 app.use("/api/events", eventsRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/stripe", stripeRoutes);

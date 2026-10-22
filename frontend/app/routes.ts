@@ -2,6 +2,7 @@ import { type RouteConfig, index, layout, route } from "@react-router/dev/routes
 
 export default [
   index("routes/home/home.tsx"),
+  route("jobs", "routes/jobs/jobs.tsx"),
   route("auth/error", "routes/auth/error.tsx"),
   route("verify-email", "routes/auth/verify-email.tsx"),
   route("check-email", "routes/auth/check-email.tsx"),
@@ -26,6 +27,7 @@ export default [
     route("dashboard/freelancer/jobs/:id", "routes/dashboard/freelancer/jobs/detail.tsx"),
     route("dashboard/freelancer/proposals", "routes/dashboard/freelancer/proposals.tsx"),
     route("dashboard/freelancer/contracts", "routes/dashboard/freelancer/contracts.tsx"),
+    route("dashboard/freelancer/contracts/submit", "routes/dashboard/freelancer/contracts/submit.tsx"),
     route("dashboard/freelancer/messages", "routes/dashboard/freelancer/messages.tsx"),
     route("dashboard/freelancer/settings", "routes/dashboard/freelancer/settings.tsx"),
   ]),

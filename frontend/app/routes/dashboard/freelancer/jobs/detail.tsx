@@ -44,6 +44,11 @@ export default function FreelancerJobDetail() {
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               <h2 className="font-semibold">Escrow protection</h2>
             </div>
+            {job.escrowStatus === "funded" ? (
+              <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                <ShieldCheck className="h-4 w-4" /> Fully funded — {money(job.budget)} held in escrow until approval.
+              </p>
+            ) : null}
             {milestones.length ? (
               <>
                 <p className="mt-2 text-sm text-zinc-600">
@@ -59,9 +64,9 @@ export default function FreelancerJobDetail() {
                   ))}
                 </ul>
               </>
-            ) : (
+            ) : job.escrowStatus !== "funded" ? (
               <p className="mt-2 text-sm text-zinc-500">No milestones defined yet — the client funds escrow before work starts.</p>
-            )}
+            ) : null}
           </div>
           </>
         }

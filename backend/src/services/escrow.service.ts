@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 import { prisma } from "../lib/prisma.js";
 import { stripe, FRONTEND_URL } from "../lib/stripe.js";
 import { apiError, logActivity } from "../lib/stripe-verify.js";
-import { emitToUser } from "../lib/events.js";
+import { notifyUser } from "../lib/notify.js";
 
 export const ESCROW_CURRENCY = "usd";
 
@@ -22,11 +22,23 @@ export function quoteEscrow(amountCents: number, feePercent = platformFeePercent
 
 // Owner-only: create a payment-mode Checkout session holding milestone funds on the platform
 export async function createMilestoneFundService(userId: string, milestoneId: string) {
-  const milestone = await prisma.milestone.findUnique({ where: { id: milestoneId }, include: { job: true } });
-  if (!milestone?.jobId || !milestone.job) throw apiError("Milestone not found", 404, "NOT_FOUND");
+  const milestone = await prisma.milestone.findUnique({
+    where: { id: milestoneId },
+    include: { job: { select: { id: true, title: true, clientId: true, escrowStatus: true, contract: { select: { id: true } } } }, contract: { select: { id: true, clientId: true, job: { select: { id: true, title: true, escrowStatus: true } } } } },
+  });
+  if (!milestone) throw apiError("Milestone not found", 404, "NOT_FOUND");
+  // Works for job milestones (pre-hire) and contract milestones (post-hire)
+  const ownerId = milestone.job?.clientId ?? milestone.contract?.clientId;
+  const contextTitle = milestone.job?.title ?? milestone.contract?.job.title ?? milestone.title;
+  const contextJobId = milestone.job?.id ?? milestone.contract?.job.id ?? "";
+  if (!ownerId) throw apiError("Milestone not found", 404, "NOT_FOUND");
+  // Stranded pre-hire funding can't repeat — contracted jobs fund on the contract
+  if (milestone.job?.contract) throw apiError("Job is contracted — fund milestones on the contract instead", 400, "HAS_CONTRACT");
+  // Whole-funded work takes no further funding rounds
+  if ((milestone.job?.escrowStatus ?? milestone.contract?.job.escrowStatus) === "funded") throw apiError("Job is fully funded — no more funding needed", 400, "JOB_FUNDED");
   const client = await prisma.user.findUnique({ where: { id: userId } });
   if (!client) throw apiError("User not found", 404, "NOT_FOUND");
-  if (milestone.job.clientId !== userId && client.role !== "admin") throw apiError("Only the job owner can fund", 403, "FORBIDDEN");
+  if (ownerId !== userId && client.role !== "admin") throw apiError("Only the job owner can fund", 403, "FORBIDDEN");
   if (!client.stripePaymentVerified && client.role !== "admin") throw apiError("Verify a payment card first — visit /verify-stripe", 403, "VERIFICATION_REQUIRED");
   if (milestone.status !== "unfunded") throw apiError("Milestone already funded", 400, "ALREADY_FUNDED");
 
@@ -40,10 +52,10 @@ export async function createMilestoneFundService(userId: string, milestoneId: st
     mode: "payment",
     currency: ESCROW_CURRENCY,
     customer: customerId,
-    line_items: [{ price_data: { currency: ESCROW_CURRENCY, unit_amount: milestone.amount, product_data: { name: `Escrow: ${milestone.job.title.slice(0, 60)}`, description: `Milestone: ${milestone.title}`.slice(0, 200) } }, quantity: 1 }],
+    line_items: [{ price_data: { currency: ESCROW_CURRENCY, unit_amount: milestone.amount, product_data: { name: `Escrow: ${contextTitle.slice(0, 60)}`, description: `Milestone: ${milestone.title}`.slice(0, 200) } }, quantity: 1 }],
     success_url: `${FRONTEND_URL}/dashboard/client/jobs?funded=true&milestone=${milestone.id}`,
     cancel_url: `${FRONTEND_URL}/dashboard/client/jobs?funding=cancelled`,
-    metadata: { purpose: "milestone_funding", milestoneId: milestone.id, jobId: milestone.jobId, userId },
+    metadata: { purpose: "milestone_funding", milestoneId: milestone.id, jobId: contextJobId, contractId: milestone.contractId ?? "", userId },
     integration_identifier: `talentHive-escrow-${randomLetters(8)}`,
   });
   if (!session.url) throw apiError("Failed to create funding session", 500, "STRIPE_ERROR");
@@ -55,7 +67,7 @@ export async function createMilestoneFundService(userId: string, milestoneId: st
 export async function syncMilestoneFundingService(s: Stripe.Checkout.Session) {
   const milestoneId = s.metadata?.milestoneId;
   if (!milestoneId) return;
-  const milestone = await prisma.milestone.findUnique({ where: { id: milestoneId }, include: { job: { select: { clientId: true } } } });
+  const milestone = await prisma.milestone.findUnique({ where: { id: milestoneId }, include: { job: { select: { clientId: true } }, contract: { select: { clientId: true } } } });
   if (!milestone || milestone.status === "funded") return; // idempotent
   if (s.amount_total !== milestone.amount || (s.currency ?? "").toLowerCase() !== ESCROW_CURRENCY) {
     console.warn(`[webhook] milestone amount mismatch ${milestoneId}: expected ${milestone.amount} usd, got ${s.amount_total} ${s.currency}`);
@@ -64,7 +76,14 @@ export async function syncMilestoneFundingService(s: Stripe.Checkout.Session) {
   const paymentIntentId = (s.payment_intent as string) ?? null;
   await prisma.milestone.update({ where: { id: milestoneId }, data: { status: "funded", stripePaymentIntentId: paymentIntentId, stripeCheckoutSessionId: s.id } });
   await logActivity(s.metadata?.userId ?? null, "milestone.funded", "Milestone", milestoneId, { amount: milestone.amount, paymentIntentId });
-  emitToUser(milestone.job?.clientId, "milestone.funded", { milestoneId, jobId: milestone.jobId, amount: milestone.amount });
+  await notifyUser(milestone.job?.clientId ?? milestone.contract?.clientId, {
+    type: "milestone.funded",
+    title: "Milestone funded",
+    message: `Escrow locked for a milestone ($${(milestone.amount / 100).toFixed(2)})`,
+    entity: "Milestone",
+    entityId: milestoneId,
+    data: { milestoneId, jobId: milestone.jobId, amount: milestone.amount },
+  });
   console.log(`[webhook] milestone funded ${milestoneId} ($${(milestone.amount / 100).toFixed(2)})`);
 }
 

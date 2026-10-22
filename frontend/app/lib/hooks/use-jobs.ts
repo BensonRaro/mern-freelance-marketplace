@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import toast from "react-hot-toast";
 import { api } from "@/lib/api";
-import type { Milestone, MilestoneDraft } from "@/types";
+import type { Milestone, MilestoneDraft, RatingSummary } from "@/types";
 
 export type JobPosting = {
   id: string;
@@ -17,6 +17,7 @@ export type JobPosting = {
   createdAt: string;
   milestones?: Milestone[];
   escrowStatus?: string;
+  fundedAt?: string | null;
 };
 
 // Funded = whole-job escrow locked OR at least one funded milestone (mirrors backend rule)
@@ -31,6 +32,7 @@ export type JobProposal = {
   duration?: number | null;
   status: string;
   freelancerId: string;
+  freelancerRating?: RatingSummary;
   createdAt?: string;
   freelancer?: {
     id: string;
@@ -81,8 +83,8 @@ export function useCreateJob() {
   });
 }
 
-export type JobsQuery = { search?: string; category?: string; skill?: string; budgetType?: string; page?: number; limit?: number };
-export type PaginatedJobs = { data: (JobPosting & { category?: { name: string } | null; _count?: { proposals: number } })[]; pagination: { page: number; limit: number; total: number; totalPages: number } };
+export type JobsQuery = { search?: string; category?: string; skill?: string; budgetType?: string; minBudget?: number; maxBudget?: number; page?: number; limit?: number };
+export type PaginatedJobs = { data: (JobPosting & { category?: { name: string } | null; client?: { id: string; name: string | null; image: string | null } | null; clientRating?: RatingSummary; _count?: { proposals: number } })[]; pagination: { page: number; limit: number; total: number; totalPages: number } };
 
 export function useClientJobs(query: JobsQuery = {}) {
   return useQuery<PaginatedJobs>({
@@ -112,6 +114,8 @@ export function useJobs(query: JobsQuery = {}) {
       if (query.category) params.set("category", query.category);
       if (query.skill) params.set("skill", query.skill);
       if (query.budgetType) params.set("budgetType", query.budgetType);
+      if (query.minBudget != null) params.set("minBudget", String(query.minBudget));
+      if (query.maxBudget != null) params.set("maxBudget", String(query.maxBudget));
       if (query.page) params.set("page", String(query.page));
       if (query.limit) params.set("limit", String(query.limit));
       const qs = params.toString();

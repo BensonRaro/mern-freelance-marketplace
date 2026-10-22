@@ -1,5 +1,6 @@
 // Job service — business logic + DB for job postings (client-only create)
 import { prisma } from "../lib/prisma.js";
+import { summariesForIds } from "./review.service.js";
 import type { CreateJobInput } from "../validators/job.validator.js";
 
 function apiError(msg: string, status: number, code: string) {
@@ -7,6 +8,13 @@ function apiError(msg: string, status: number, code: string) {
   e.status = status;
   e.code = code;
   return e;
+}
+
+// Query dollars → stored cents (null when missing/invalid/negative)
+function toCents(v: unknown): number | null {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * 100);
 }
 
 export async function createJobService(userId: string, role: string, input: CreateJobInput) {
@@ -43,7 +51,7 @@ export async function createJobService(userId: string, role: string, input: Crea
   return job;
 }
 
-export async function listJobsService(query: { category?: string; skill?: string; search?: string; budgetType?: string; page?: number; limit?: number }) {
+export async function listJobsService(query: { category?: string; skill?: string; search?: string; budgetType?: string; minBudget?: number; maxBudget?: number; page?: number; limit?: number }) {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(20, Math.max(1, Number(query.limit) || 6));
   const skip = (page - 1) * limit;
@@ -54,6 +62,12 @@ export async function listJobsService(query: { category?: string; skill?: string
   if (query.category?.trim() && /^[a-f\d]{24}$/i.test(query.category.trim())) (where as Record<string, unknown>).categoryId = query.category.trim();
   if (query.skill?.trim()) (where as Record<string, unknown>).skills = { has: query.skill.trim() };
   if (query.budgetType?.trim()) (where as Record<string, unknown>).budgetType = query.budgetType.trim();
+  // Price range — dollars in, cents compared (invalid/negative bounds ignored)
+  const minCents = toCents(query.minBudget);
+  const maxCents = toCents(query.maxBudget);
+  if (minCents != null || maxCents != null) {
+    (where as Record<string, unknown>).budget = { ...(minCents != null ? { gte: minCents } : {}), ...(maxCents != null ? { lte: maxCents } : {}) };
+  }
   if (query.search?.trim()) {
     const s = query.search.trim();
     ((where as Record<string, unknown>).AND as unknown[]).push({
@@ -74,7 +88,10 @@ export async function listJobsService(query: { category?: string; skill?: string
     }),
     prisma.jobPosting.count({ where: where as never }),
   ]);
-  return { data: jobs, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+  // Poster reputation for job cards — one grouped query across the page
+  const ratings = await summariesForIds(jobs.map((j) => j.clientId));
+  const data = jobs.map((j) => ({ ...j, clientRating: ratings[j.clientId] ?? { average: null, count: 0 } }));
+  return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
 
 export async function listClientJobsService(clientId: string, query: { search?: string; category?: string; skill?: string; budgetType?: string; page?: number; limit?: number }) {
@@ -125,7 +142,10 @@ export async function getJobService(id: string, requester?: { id: string; role: 
       ? prisma.proposal.findMany({ where: { jobId: id }, include: { freelancer: { select: { id: true, name: true, image: true, freelancerProfile: { select: { title: true, bio: true, skills: true, hourlyRate: true, location: true, website: true } } } } }, orderBy: { createdAt: "desc" } })
       : [],
   ]);
-  return { ...job, milestones, proposals };
+  // Bidder reputation for the owner reviewing bids — one grouped query
+  const ratings = await summariesForIds(proposals.map((p) => p.freelancerId));
+  const withRatings = proposals.map((p) => ({ ...p, freelancerRating: ratings[p.freelancerId] ?? { average: null, count: 0 } }));
+  return { ...job, milestones, proposals: withRatings };
 }
 
 export async function updateJobService(userId: string, role: string, jobId: string, input: import("../validators/job.validator.js").UpdateJobInput) {

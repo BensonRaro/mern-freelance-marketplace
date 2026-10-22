@@ -26,6 +26,7 @@ export function useCreateMilestone(jobId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["job-milestones", jobId] });
       qc.invalidateQueries({ queryKey: ["client-jobs"] });
+      qc.invalidateQueries({ queryKey: ["job"] });
       toast.success("Milestone added — fund it to lock escrow");
     },
     onError: (e) => toast.error(getJobError(e)),
@@ -34,14 +35,15 @@ export function useCreateMilestone(jobId: string) {
 
 export function useDeleteMilestone(jobId: string) {
   const qc = useQueryClient();
-  return useMutation<{ data: { id: string } }, string, string>({
+  return useMutation<{ data: Milestone }, string, string>({
     mutationFn: async (id) => {
-      const { data } = await api.delete<{ data: { id: string } }>(`/api/milestones/${id}`);
+      const { data } = await api.delete<{ data: Milestone }>(`/api/milestones/${id}`);
       return data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["job-milestones", jobId] });
       qc.invalidateQueries({ queryKey: ["client-jobs"] });
+      qc.invalidateQueries({ queryKey: ["job"] });
       toast.success("Milestone removed");
     },
     onError: (e) => toast.error(getJobError(e)),
@@ -71,6 +73,22 @@ export function useFundMilestone() {
     },
     onSuccess: (res) => {
       window.location.href = res.data.url;
+    },
+    onError: (e) => toast.error(getJobError(e)),
+  });
+}
+
+// Client creates the next milestone mid-contract — fund it to unlock submission
+export function useCreateContractMilestone(contractId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ data: Milestone }, string, MilestoneDraft>({
+    mutationFn: async (payload) => {
+      const { data } = await api.post<{ data: Milestone }>(`/api/contracts/${contractId}/milestones`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["my-contracts"] });
+      toast.success("Milestone added — fund it to lock escrow");
     },
     onError: (e) => toast.error(getJobError(e)),
   });

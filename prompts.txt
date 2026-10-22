@@ -83,8 +83,30 @@ Client Accepting a proposal
 
 Client and freelancer setting page - where they can update there details.
 
+Let allow clients to fund the whole project/job if they don't want to create Milestones. Also Proposals should be sent if client has not funded the job. - I can see the job is not display to the freelancers when the job is unfunded - but the client should know this and why.
+
 Set up Server-Sent Events (SSE) 
 
-Real-time notifications sound notification for new notification - dragon-studio-notification-sound-effect-372475.mp3
+Issue - If a job is funded through Milestone, what will happen when that Milestone is achieved
+Where or on which page can the freelancer submit the job - it can be a link or a file-image,pdf,zip etc. let create a dedicated page for work submission
 
-Let build chat page where client and freelancer can have a conversation and share files. It should be a real-time chat using SSE, sound notification for new message - dragon-studio-notification-sound-effect-372475.mp3
+redesign the submit -freelancer and approval or decline- client sections as well as fund milestone and other instances- I don't like the full width button
+Client should be able to add milestone if they have funded the full job.
+
+Real-time notifications sound notification for new notification - frontend/public/dragon-studio-notification-sound-effect-372475.mp3
+
+Let build chat page where client and freelancer can have a conversation and share files. It should be a real-time chat using SSE, sound notification for new message - frontend/public/dragon-studio-notification-sound-effect-372475.mp3
+
+Let build a dashboard for our freelancer and client using real data
+
+Let build the home page with the hero section(slick and modern) and below it the new jobs coz later we will build jobs page(LATER)
+
+Let add way to rate the freelancer and display them so that the clients can see the ratings before hiring. Also add star ratings on each job card
+
+Build jobs page with all filters - by price - hour or fixed, category etc and pagination 
+
+on job click user should be redirected to job details page, if not logged in redirected to sign in page
+
+Freelancer should be able to view client details e.g money spent, comments left by other freelancers - will build these next. Let use a sheet just like when display freelancer details - we can use client name or image as click object e.g by {client} as seen on the job cards.
+
+Now build freelancer comment section. Freelancer should be able to add a review just like clients.

@@ -2,6 +2,8 @@
 import { Link } from "react-router";
 import { Handshake } from "lucide-react";
 import { money } from "@/components/globals/job/job-detail";
+import { ContractMilestones } from "./contract-milestones";
+import { ContractReviews } from "./contract-reviews";
 import type { Contract } from "@/lib/hooks/use-contracts";
 
 type Props = {
@@ -62,6 +64,8 @@ export function ContractList({ contracts, isLoading, isError, viewerRole, emptyH
             <p className="mt-1 text-xs text-zinc-500">
               {money(funded.reduce((s, m) => s + m.amount, 0))} of {money(total)} escrow locked • {c.milestones.length} milestone{c.milestones.length === 1 ? "" : "s"} • since {new Date(c.createdAt).toLocaleDateString()}
             </p>
+            <ContractMilestones contractId={c.id} milestones={c.milestones} viewerRole={viewerRole} jobFunded={c.job.escrowStatus === "funded"} isCompleted={c.isCompleted} />
+            <ContractReviews contractId={c.id} milestones={c.milestones} isCompleted={c.isCompleted} viewerRole={viewerRole} />
           </li>
         );
       })}

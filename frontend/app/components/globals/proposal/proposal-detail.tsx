@@ -1,15 +1,13 @@
-// Proposal detail content — freelancer profile + full bid, rendered inside Sheet (client inbox + job detail)
-import { useState } from "react";
-import { DollarSign, Clock, MapPin, Globe, CalendarDays, Handshake } from "lucide-react";
+// Proposal detail content — freelancer profile + rating + full bid, inside Sheet
+import { DollarSign, Clock, MapPin, Globe, CalendarDays } from "lucide-react";
 import { money } from "@/components/globals/job/job-detail";
-import { useAcceptProposal } from "@/lib/hooks/use-contracts";
+import { FreelancerRating } from "./freelancer-rating";
+import { ProposalAccept } from "./proposal-accept";
 import type { JobProposal } from "@/lib/hooks/use-jobs";
 
 export function ProposalDetail({ proposal, jobTitle, jobId, onAccepted }: { proposal: JobProposal; jobTitle?: string; jobId?: string; onAccepted?: () => void }) {
   const f = proposal.freelancer;
   const profile = f?.freelancerProfile;
-  const [confirming, setConfirming] = useState(false);
-  const accept = useAcceptProposal(jobId ?? "");
   const canAccept = proposal.status === "pending" && !!jobId;
 
   return (
@@ -33,6 +31,8 @@ export function ProposalDetail({ proposal, jobTitle, jobId, onAccepted }: { prop
         </div>
         <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ${proposal.status === "pending" ? "bg-amber-50 text-amber-700" : proposal.status === "accepted" ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-600"}`}>{proposal.status}</span>
       </section>
+
+      {f ? <FreelancerRating freelancerId={f.id} summary={proposal.freelancerRating} /> : null}
 
       {profile?.skills?.length ? (
         <section>
@@ -80,24 +80,7 @@ export function ProposalDetail({ proposal, jobTitle, jobId, onAccepted }: { prop
       </section>
 
       {canAccept ? (
-        <section>
-          {confirming ? (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
-              <p className="font-medium text-emerald-900">Hire {f?.name ?? "this freelancer"} for {money(proposal.bidAmount)}?</p>
-              <p className="mt-1 text-xs text-emerald-700">Creates the contract, rejects other bids and moves milestones + escrow to it.</p>
-              <div className="mt-3 flex gap-2">
-                <button onClick={() => accept.mutate(proposal.id, { onSuccess: () => { setConfirming(false); onAccepted?.(); } })} disabled={accept.isPending} className="cursor-pointer flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
-                  {accept.isPending ? "Creating…" : "Confirm hire"}
-                </button>
-                <button onClick={() => setConfirming(false)} className="cursor-pointer rounded-xl border border-zinc-100 bg-white px-4 py-2.5 text-sm font-medium hover:bg-zinc-50">Back</button>
-              </div>
-            </div>
-          ) : (
-            <button onClick={() => setConfirming(true)} className="cursor-pointer inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover">
-              <Handshake className="h-4 w-4" /> Accept proposal
-            </button>
-          )}
-        </section>
+        <ProposalAccept proposalId={proposal.id} jobId={jobId} bidAmount={proposal.bidAmount} freelancerName={f?.name ?? "this freelancer"} onAccepted={onAccepted} />
       ) : null}
     </div>
   );

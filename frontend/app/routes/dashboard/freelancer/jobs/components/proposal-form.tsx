@@ -50,9 +50,11 @@ export function ProposalForm({ jobId }: { jobId: string }) {
           <input value={duration} onChange={(e) => setDuration(e.target.value)} type="number" min={1} max={365} placeholder="14" className="w-full rounded-xl border border-zinc-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary" />
         </div>
       </div>
-      <button disabled={m.isPending || !verified} className="cursor-pointer w-full rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
-        {m.isPending ? "Sending…" : !verified ? "Verify to Propose →" : "Send Proposal →"}
-      </button>
+      <div className="flex justify-end">
+        <button disabled={m.isPending || !verified} className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
+          {m.isPending ? "Sending…" : !verified ? "Verify to Propose →" : "Send Proposal →"}
+        </button>
+      </div>
     </form>
   );
 }

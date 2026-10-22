@@ -75,6 +75,9 @@ export function JobsList({ jobs, isLoading, isError, error }: { jobs: Job[]; isL
             </div>
             <div className="flex items-center gap-2">
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${job.isOpen === false ? "bg-zinc-100 text-zinc-600" : "bg-emerald-50 text-emerald-700"}`}>{job.isOpen === false ? "Closed" : "Open"}</span>
+              {job.escrowStatus === "funded" ? (
+                <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">Funded</span>
+              ) : null}
               <button onClick={() => update.mutate({ id: job.id, payload: { isOpen: !job.isOpen } })} disabled={update.isPending} className={`cursor-pointer inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${job.isOpen === false ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100" : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"}`}>
                 <Power className="h-3 w-3" /> {job.isOpen === false ? "Open" : "Close"}
               </button>
@@ -123,7 +126,7 @@ export function JobsList({ jobs, isLoading, isError, error }: { jobs: Job[]; isL
             </p>
           ) : null}
 
-          <JobMilestones jobId={job.id} milestones={job.milestones} />
+          <JobMilestones jobId={job.id} milestones={job.milestones} jobFunded={job.escrowStatus === "funded"} />
         </div>
       ))}
 

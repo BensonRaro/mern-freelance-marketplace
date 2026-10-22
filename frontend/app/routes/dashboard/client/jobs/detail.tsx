@@ -1,13 +1,14 @@
 // Client Job Detail — posting hero + escrow milestones + received proposals (light-only)
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, Pencil, Power, Handshake, EyeOff, Loader2 } from "lucide-react";
+import { ArrowLeft, Pencil, Power, Handshake, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
 import { useJob, useUpdateJob, isJobFunded } from "@/lib/hooks/use-jobs";
 import { useFundJob } from "@/lib/hooks/use-milestones";
 import { JobDetailView, money } from "@/components/globals/job/job-detail";
 import { Sheet } from "@/components/ui/sheet";
 import { ProposalDetail } from "@/components/globals/proposal/proposal-detail";
 import { JobMilestones } from "./components/job-milestones";
+import { JobMilestoneAdd } from "./components/job-milestone-add";
 import type { Route } from "./+types/detail";
 
 export function meta({}: Route.MetaArgs) {
@@ -61,6 +62,17 @@ export default function ClientJobDetail() {
           <>
             <div className="rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm">
               <h2 className="font-semibold">Milestone escrow</h2>
+              {job.escrowStatus === "funded" ? (
+                <div className="mt-3 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                  <div className="text-sm">
+                    <p className="font-medium text-emerald-900">Escrow funded — {money(job.budget)} locked</p>
+                    <p className="text-xs text-emerald-700">
+                      {job.fundedAt ? `Funded ${new Date(job.fundedAt).toLocaleDateString()}. ` : ""}Visible to freelancers; released only on your approval.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
               {!funded && job.isOpen !== false ? (
                 <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
                   <p className="flex items-center gap-1.5 text-sm font-medium text-amber-900">
@@ -78,8 +90,9 @@ export default function ClientJobDetail() {
                   )}
                 </div>
               ) : null}
-              <JobMilestones jobId={job.id} milestones={job.milestones} />
-              {!job.milestones?.length ? <p className="mt-2 text-xs text-zinc-400">No milestones yet — add them when posting or fund the budget directly.</p> : null}
+              <JobMilestones jobId={job.id} milestones={job.milestones} jobFunded={job.escrowStatus === "funded"} />
+              {!job.contract && job.escrowStatus !== "funded" ? <JobMilestoneAdd jobId={job.id} /> : null}
+              {!job.milestones?.length && job.escrowStatus !== "funded" ? <p className="mt-2 text-xs text-zinc-400">No milestones yet — add them when posting or fund the budget directly.</p> : null}
             </div>
 
             <div className="rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm">

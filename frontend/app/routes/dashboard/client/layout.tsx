@@ -1,7 +1,7 @@
 // Client layout — wraps all /dashboard/client/* with sidebar + guards (light-only, Indigo)
 import { useState, useEffect } from "react";
 import { Outlet, useNavigate, Link } from "react-router";
-import { Menu, Bell, Search } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { useSession } from "@/lib/hooks/use-session";
 import { useOnboardingStatus } from "@/lib/hooks/use-onboarding";
 import { useIsVerified } from "@/lib/hooks/use-verification";
@@ -9,6 +9,7 @@ import { useSignout } from "@/lib/hooks/use-signout";
 import { useLiveUpdates } from "@/lib/hooks/use-live-updates";
 import { ClientSidebar } from "./components/sidebar";
 import { VerifiedBadge } from "@/components/globals/feedback/verified-badge";
+import { NotificationBell } from "@/components/globals/feedback/notification-bell";
 
 export default function ClientLayout() {
   const nav = useNavigate();
@@ -56,10 +57,7 @@ export default function ClientLayout() {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <button className="cursor-pointer relative grid h-9 w-9 place-items-center rounded-xl border border-zinc-100 bg-white shadow-sm">
-            <Bell className="h-4 w-4 text-zinc-600" />
-            <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-accent text-[10px] font-bold text-white">3</span>
-          </button>
+          <NotificationBell />
 
           <div className="hidden items-center gap-3 border-l border-zinc-100 pl-3 sm:flex">
             <div className="text-right">

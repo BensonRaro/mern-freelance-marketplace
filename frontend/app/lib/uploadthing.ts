@@ -1,7 +1,9 @@
 export type UploadEndpoint =
   | "avatarUploader"
   | "portfolioUploader"
-  | "attachmentUploader";
+  | "attachmentUploader"
+  | "deliverableUploader"
+  | "messageUploader";
 import {
   generateReactHelpers,
   generateUploadButton,

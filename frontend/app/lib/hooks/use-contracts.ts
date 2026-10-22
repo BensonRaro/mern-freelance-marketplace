@@ -11,7 +11,7 @@ export type Contract = {
   id: string;
   isCompleted: boolean;
   createdAt: string;
-  job: { id: string; title: string };
+  job: { id: string; title: string; escrowStatus?: string };
   client: ContractParty;
   freelancer: ContractParty;
   milestones: Milestone[];

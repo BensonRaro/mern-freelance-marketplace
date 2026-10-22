@@ -1,6 +1,7 @@
 // BrowseList — open job cards for freelancers (read-only until proposals backend lands)
 import { Link } from "react-router";
 import { Briefcase, Clock, DollarSign, Tag, Users } from "lucide-react";
+import { ClientNameButton } from "@/components/globals/client/client-name-button";
 import type { PaginatedJobs } from "@/lib/hooks/use-jobs";
 
 export function BrowseList({ jobs, isLoading, isError, error }: { jobs: PaginatedJobs["data"]; isLoading: boolean; isError: boolean; error?: unknown }) {
@@ -75,8 +76,13 @@ export function BrowseList({ jobs, isLoading, isError, error }: { jobs: Paginate
             {job.skills.length > 5 ? <span className="px-2 py-1 text-xs text-zinc-500">+{job.skills.length - 5} more</span> : null}
           </div>
 
-          <div className="mt-4 border-t border-zinc-100 pt-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
             <span className="text-xs text-zinc-400">Open for proposals • escrow-protected milestones</span>
+            {job.client?.name ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+                by <ClientNameButton clientId={job.client.id} name={job.client.name} />
+              </span>
+            ) : null}
           </div>
         </div>
       ))}

@@ -76,6 +76,8 @@ model User {
   contractsAsFreelancer   Contract[]        @relation("FreelancerContracts")
   reviewsGiven            Review[]           @relation("ReviewAuthor")
   reviewsReceived         Review[]           @relation("ReviewTarget")
+  notifications           Notification[]
+  messagesSent            Message[]          @relation("SentMessages")
 }
 
 // Auth.js adapter models — MongoDB (per https://authjs.dev/getting-started/adapters/prisma)
@@ -199,6 +201,7 @@ model Contract {
   freelancerId String    @db.ObjectId
   freelancer   User      @relation("FreelancerContracts", fields: [freelancerId], references: [id])
   milestones   Milestone[]
+  messages     Message[]   // contract thread — client + freelancer conversation
   isCompleted  Boolean   @default(false)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -215,8 +218,14 @@ model Milestone {
   description String?
   amount      Int             // cents — must match Stripe amount before webhook trusts update
   status      MilestoneStatus @default(unfunded)
-  stripeCheckoutSessionId String? @unique // funding Checkout session (one active per milestone)
-  stripePaymentIntentId String? @unique
+  // No @unique: MongoDB unique indexes reject multiple nulls, and milestones
+  // are legitimately created without Stripe ids (unfunded drafts, mirrors)
+  stripeCheckoutSessionId String?
+  stripePaymentIntentId String?
+  // Work submission — freelancer deliverables (file URLs +/or links) + note
+  deliverables   String[]
+  submissionNote String?
+  submittedAt    DateTime?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 }
@@ -244,4 +253,32 @@ model ActivityLog {
   before    Json?
   after     Json?
   createdAt DateTime @default(now())
+}
+
+// Per-user inbox — every SSE event is persisted here, dropdown reads this
+model Notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // e.g. proposal.submitted, milestone.released
+  title     String
+  message   String
+  entity    String?  // e.g. Proposal, Contract, Milestone
+  entityId  String?  @db.ObjectId
+  data      Json?
+  read      Boolean  @default(false)
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+// Contract thread message — text and/or file attachments (UploadThing URLs)
+model Message {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  contractId  String   @db.ObjectId
+  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  senderId    String   @db.ObjectId
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  body        String   @default("")
+  attachments String[] // UploadThing file URLs shared in chat
+  createdAt   DateTime @default(now())
 }

@@ -65,6 +65,44 @@ export const uploadRouter = {
         name: file.name,
       };
     }),
+
+  // Work submission — freelancer deliverables (images, pdfs, zips via blob)
+  deliverableUploader: f({
+    image: { maxFileSize: "8MB", maxFileCount: 5 },
+    pdf: { maxFileSize: "16MB", maxFileCount: 5 },
+    blob: { maxFileSize: "32MB", maxFileCount: 3 },
+  })
+    .middleware(async ({ req }) => requireUser({ req }))
+    .onUploadComplete(async ({ file, metadata }) => {
+      console.log(
+        `[uploadthing] deliverable uploaded by ${metadata.userId}: ${file.ufsUrl ?? file.url}`,
+      );
+      return {
+        uploadedBy: metadata.userId,
+        url: file.ufsUrl ?? file.url,
+        key: file.key,
+        name: file.name,
+      };
+    }),
+
+  // Chat attachments — images, PDFs, ZIPs shared in contract threads
+  messageUploader: f({
+    image: { maxFileSize: "8MB", maxFileCount: 5 },
+    pdf: { maxFileSize: "16MB", maxFileCount: 3 },
+    blob: { maxFileSize: "32MB", maxFileCount: 3 },
+  })
+    .middleware(async ({ req }) => requireUser({ req }))
+    .onUploadComplete(async ({ file, metadata }) => {
+      console.log(
+        `[uploadthing] chat file uploaded by ${metadata.userId}: ${file.ufsUrl ?? file.url}`,
+      );
+      return {
+        uploadedBy: metadata.userId,
+        url: file.ufsUrl ?? file.url,
+        key: file.key,
+        name: file.name,
+      };
+    }),
 } satisfies FileRouter;
 
 export type OurFileRouter = typeof uploadRouter;

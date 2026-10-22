@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { FileText } from "lucide-react";
 import { useClientProposals } from "@/lib/hooks/use-proposals";
 import { money } from "@/components/globals/job/job-detail";
+import { Stars } from "@/components/globals/feedback/star-rating";
 import { Sheet } from "@/components/ui/sheet";
 import { ProposalDetail } from "@/components/globals/proposal/proposal-detail";
 import type { Route } from "./+types/proposals";
@@ -56,6 +57,7 @@ export default function ClientProposals() {
                     <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-[10px] font-bold text-white">{(p.freelancer?.name ?? "F").slice(0, 2).toUpperCase()}</span>
                   )}
                   <span className="font-medium">{p.freelancer?.name ?? "Freelancer"}</span>
+                  <Stars value={p.freelancerRating?.average} count={p.freelancerRating?.count} />
                   <span className="text-zinc-400">bid</span>
                   <span className="font-semibold">{money(p.bidAmount)}</span>
                   {p.duration ? <span className="text-zinc-500">• {p.duration}d delivery</span> : null}

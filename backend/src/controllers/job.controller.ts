@@ -26,6 +26,8 @@ export async function listJobsController(req: Request, res: Response, next: Next
       skill: req.query.skill as string | undefined,
       search: req.query.search as string | undefined,
       budgetType: req.query.budgetType as string | undefined,
+      minBudget: req.query.minBudget ? Number(req.query.minBudget) : undefined,
+      maxBudget: req.query.maxBudget ? Number(req.query.maxBudget) : undefined,
       page: req.query.page ? Number(req.query.page) : undefined,
       limit: req.query.limit ? Number(req.query.limit) : undefined,
     });

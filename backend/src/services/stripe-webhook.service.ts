@@ -6,7 +6,7 @@ import {
   extractConnectVerification,
   logActivity,
 } from "../lib/stripe-verify.js";
-import { emitToUser } from "../lib/events.js";
+import { notifyUser } from "../lib/notify.js";
 import { syncMilestoneFundingService } from "./escrow.service.js";
 import { syncJobFundingService } from "./job-fund.service.js";
 
@@ -55,7 +55,14 @@ async function syncConnectAccount(accountId: string, eventType: string) {
       accountId,
     });
   if (v.verified && !user.stripeVerified)
-    emitToUser(user.id, "freelancer.verified", { accountId });
+    await notifyUser(user.id, {
+      type: "freelancer.verified",
+      title: "Payouts verified",
+      message: "Your Stripe Connect account is ready to receive payouts",
+      entity: "User",
+      entityId: user.id,
+      data: { accountId },
+    });
   console.log(
     `[webhook] freelancer ${user.email} -> ${v.verified} (${eventType})`,
   );
@@ -100,9 +107,16 @@ async function syncClientFromSetup(checkout: Stripe.Checkout.Session) {
     brand: pm.card?.brand,
     last4: pm.card?.last4,
   });
-  emitToUser(userId, "client.verified", {
-    brand: pm.card?.brand,
-    last4: pm.card?.last4,
+  await notifyUser(userId, {
+    type: "client.verified",
+    title: "Payment method verified",
+    message: `Card verified (${pm.card?.brand ?? "card"} •• ${pm.card?.last4 ?? ""}) — you can fund work`,
+    entity: "User",
+    entityId: userId,
+    data: {
+      brand: pm.card?.brand,
+      last4: pm.card?.last4,
+    },
   });
   console.log(
     `[webhook] client verified ${userId} (${pm.card?.brand} •• ${pm.card?.last4})`,

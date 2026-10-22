@@ -4,18 +4,19 @@ import type Stripe from "stripe";
 import { prisma } from "../lib/prisma.js";
 import { stripe, FRONTEND_URL } from "../lib/stripe.js";
 import { apiError, logActivity } from "../lib/stripe-verify.js";
-import { emitToUser } from "../lib/events.js";
+import { notifyUser } from "../lib/notify.js";
 import { ESCROW_CURRENCY, quoteEscrow } from "./escrow.service.js";
 
 // Owner-only: fund the entire fixed budget in one Checkout session (platform holds)
 export async function createJobFundService(userId: string, jobId: string) {
-  const job = await prisma.jobPosting.findUnique({ where: { id: jobId } });
+  const job = await prisma.jobPosting.findUnique({ where: { id: jobId }, include: { contract: { select: { id: true } } } });
   if (!job) throw apiError("Job not found", 404, "NOT_FOUND");
   const client = await prisma.user.findUnique({ where: { id: userId } });
   if (!client) throw apiError("User not found", 404, "NOT_FOUND");
   if (job.clientId !== userId && client.role !== "admin") throw apiError("Only the job owner can fund", 403, "FORBIDDEN");
   if (!client.stripePaymentVerified && client.role !== "admin") throw apiError("Verify a payment card first — visit /verify-stripe", 403, "VERIFICATION_REQUIRED");
   if (job.budgetType !== "fixed") throw apiError("Hourly jobs fund per milestone, not as a whole", 400, "HOURLY_JOB");
+  if (job.contract) throw apiError("Job is contracted — fund milestones on the contract instead", 400, "HAS_CONTRACT");
   if (job.escrowStatus === "funded") throw apiError("Job already funded", 400, "ALREADY_FUNDED");
 
   let customerId = client.stripeCustomerId;
@@ -52,7 +53,14 @@ export async function syncJobFundingService(s: Stripe.Checkout.Session) {
   const paymentIntentId = (s.payment_intent as string) ?? null;
   await prisma.jobPosting.update({ where: { id: jobId }, data: { escrowStatus: "funded", stripePaymentIntentId: paymentIntentId, stripeCheckoutSessionId: s.id, fundedAt: new Date() } });
   await logActivity(s.metadata?.userId ?? null, "job.funded", "JobPosting", jobId, { amount: job.budget, paymentIntentId });
-  emitToUser(job.clientId, "job.funded", { jobId, amount: job.budget });
+  await notifyUser(job.clientId, {
+    type: "job.funded",
+    title: "Job funded",
+    message: `"${job.title}" is funded — freelancers can now bid`,
+    entity: "JobPosting",
+    entityId: jobId,
+    data: { jobId, amount: job.budget },
+  });
   console.log(`[webhook] job funded ${jobId} ($${(job.budget / 100).toFixed(2)})`);
 }
 

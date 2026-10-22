@@ -8,24 +8,37 @@ import {
   Upload,
   Loader2,
   CheckCircle2,
+  FileText,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
+export type UploadedFile = { url: string; name: string };
+
+function isImageUrl(url: string) {
+  return /\.(png|jpe?g|gif|webp|svg|bmp|ico)(\?|$)/i.test(url);
+}
+
 type Props = {
   endpoint: UploadEndpoint;
+  accept?: string;
+  hint?: string;
   onClientUploadComplete?: (urls: string[]) => void;
+  onFilesComplete?: (files: UploadedFile[]) => void;
   onUploadError?: (e: Error) => void;
 };
 
 export function UploadField({
   endpoint,
+  accept,
+  hint,
   onClientUploadComplete,
+  onFilesComplete,
   onUploadError,
 }: Props) {
   const isSingle = endpoint === "avatarUploader";
   const [isDragOver, setIsDragOver] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [previews, setPreviews] = useState<string[]>([]);
+  const [previews, setPreviews] = useState<UploadedFile[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { startUpload, isUploading } = useUploadThing(endpoint, {
@@ -35,16 +48,18 @@ export function UploadField({
     },
     onClientUploadComplete: (res) => {
       console.log("[upload] complete", res);
-      const urls = res.map((file) => file.ufsUrl);
+      const files: UploadedFile[] = res.map((file) => ({ url: file.ufsUrl, name: file.name }));
+      const urls = files.map((f) => f.url);
       console.log("[upload] urls", urls);
       if (urls.length) {
-        setPreviews(urls);
+        setPreviews(files);
         toast.success(
           urls.length === 1
-            ? "Image uploaded"
+            ? "File uploaded"
             : `${urls.length} files uploaded`,
         );
         onClientUploadComplete?.(urls);
+        onFilesComplete?.(files);
       }
       setProgress(100);
       setTimeout(() => setProgress(0), 600);
@@ -62,8 +77,8 @@ export function UploadField({
     async (files: File[]) => {
       if (!files.length) return;
       // local previews for instant feedback
-      if (isSingle && files[0]) setPreviews([URL.createObjectURL(files[0])]);
-      else setPreviews(files.map((f) => URL.createObjectURL(f)));
+      if (isSingle && files[0]) setPreviews([{ url: URL.createObjectURL(files[0]), name: files[0].name }]);
+      else setPreviews(files.map((f) => ({ url: URL.createObjectURL(f), name: f.name })));
 
       // fake progress tick until real complete
       let p = 5;
@@ -113,7 +128,7 @@ export function UploadField({
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept={accept ?? (isSingle ? "image/*" : undefined)}
           multiple={!isSingle}
           className="hidden"
           onChange={onInputChange}
@@ -142,9 +157,9 @@ export function UploadField({
                 : "Drop files or click to browse"}
         </p>
         <p className="mt-1 text-xs text-zinc-500">
-          {isSingle
+          {hint ?? (isSingle
             ? "PNG, JPG up to 2MB — auto-upload"
-            : "Images up to 8MB, PDFs up to 16MB"}
+            : "Images up to 8MB, PDFs up to 16MB")}
         </p>
 
         {isUploading ? (
@@ -160,17 +175,24 @@ export function UploadField({
         ) : null}
       </div>
 
-      {/* Previews */}
+      {/* Previews — images thumbnailed, other files as chips */}
       {previews.length ? (
         <div className="border-t bg-zinc-50 p-3">
           <div className="flex flex-wrap gap-3">
-            {previews.map((url, i) => (
-              <div key={url + i} className="relative">
-                <img
-                  src={url}
-                  alt={`preview ${i + 1}`}
-                  className="h-16 w-16 rounded-xl object-cover border bg-white"
-                />
+            {previews.map((file, i) => (
+              <div key={file.url + i} className="relative">
+                {isImageUrl(file.url) ? (
+                  <img
+                    src={file.url}
+                    alt={file.name || `preview ${i + 1}`}
+                    className="h-16 w-16 rounded-xl object-cover border bg-white"
+                  />
+                ) : (
+                  <span className="flex h-16 max-w-[160px] items-center gap-1.5 rounded-xl border bg-white px-2.5 text-xs font-medium text-zinc-700">
+                    <FileText className="h-4 w-4 shrink-0 text-zinc-400" />
+                    <span className="truncate">{file.name || `file ${i + 1}`}</span>
+                  </span>
+                )}
                 <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-emerald-500 text-white">
                   <CheckCircle2 className="h-3 w-3" />
                 </span>

@@ -21,6 +21,8 @@ export async function createJobMilestoneService(userId: string, role: string, jo
   if (!job) throw apiError("Job not found", 404, "NOT_FOUND");
   if (job.clientId !== userId && role !== "admin") throw apiError("Only the owner can add milestones", 403, "FORBIDDEN");
   if (job.contract) throw apiError("Job already contracted — milestones belong to the contract", 400, "HAS_CONTRACT");
+  // Whole-funded jobs take no more funding rounds — hourly/per-milestone work is unaffected
+  if (job.escrowStatus === "funded") throw apiError("Job is fully funded — no more milestones needed", 400, "JOB_FUNDED");
   if (job._count.milestones >= 10) throw apiError("Max 10 milestones per job", 400, "LIMIT_REACHED");
 
   const milestone = await prisma.milestone.create({
@@ -39,4 +41,20 @@ export async function deleteJobMilestoneService(userId: string, role: string, mi
   await prisma.milestone.delete({ where: { id: milestoneId } });
   await logActivity(userId, "milestone.deleted", "Milestone", milestoneId, { jobId: milestone.jobId });
   return { id: milestoneId };
+}
+
+// Contract client adds the next milestone mid-contract — dollars in, cents stored
+export async function createContractMilestoneService(userId: string, role: string, contractId: string, input: MilestoneInput) {
+  const contract = await prisma.contract.findUnique({ where: { id: contractId }, select: { clientId: true, isCompleted: true, job: { select: { escrowStatus: true } }, _count: { select: { milestones: true } } } });
+  if (!contract) throw apiError("Contract not found", 404, "NOT_FOUND");
+  if (contract.clientId !== userId && role !== "admin") throw apiError("Only the client can add milestones", 403, "FORBIDDEN");
+  if (contract.isCompleted) throw apiError("Contract is completed", 400, "CONTRACT_COMPLETED");
+  if (contract.job.escrowStatus === "funded") throw apiError("Job is fully funded — no more milestones needed", 400, "JOB_FUNDED");
+  if (contract._count.milestones >= 10) throw apiError("Max 10 milestones per contract", 400, "LIMIT_REACHED");
+
+  const milestone = await prisma.milestone.create({
+    data: { contractId, title: input.title.trim(), description: input.description?.trim() || null, amount: Math.round(input.amount * 100) },
+  });
+  await logActivity(userId, "milestone.created", "Milestone", milestone.id, { contractId, amount: milestone.amount });
+  return milestone;
 }

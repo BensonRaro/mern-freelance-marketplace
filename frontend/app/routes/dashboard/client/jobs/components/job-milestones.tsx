@@ -7,7 +7,7 @@ function cents(n: number) {
   return `$${(n / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 }
 
-export function JobMilestones({ jobId, milestones }: { jobId: string; milestones?: Milestone[] }) {
+export function JobMilestones({ jobId, milestones, jobFunded = false }: { jobId: string; milestones?: Milestone[]; jobFunded?: boolean }) {
   const fund = useFundMilestone();
   const del = useDeleteMilestone(jobId);
 
@@ -25,9 +25,11 @@ export function JobMilestones({ jobId, milestones }: { jobId: string; milestones
             <span className="font-semibold">{cents(ms.amount)}</span>
             {ms.status === "unfunded" ? (
               <>
-                <button onClick={() => fund.mutate(ms.id)} disabled={fund.isPending} className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
-                  {fund.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : null} Fund
-                </button>
+                {!jobFunded ? (
+                  <button onClick={() => fund.mutate(ms.id)} disabled={fund.isPending} className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
+                    {fund.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : null} Fund
+                  </button>
+                ) : null}
                 <button onClick={() => del.mutate(ms.id)} disabled={del.isPending} aria-label={`Remove ${ms.title}`} className="cursor-pointer rounded-lg p-1 hover:bg-zinc-100 disabled:opacity-60">
                   <Trash2 className="h-3.5 w-3.5 text-zinc-400 hover:text-red-600" />
                 </button>
