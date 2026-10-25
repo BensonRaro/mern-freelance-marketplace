@@ -60,6 +60,11 @@ model User {
   stripeCardLast4         String?
   stripePaymentVerified   Boolean   @default(false)
   stripePaymentVerifiedAt DateTime?
+  // Admin moderation — banned accounts lose write access + public visibility
+  isBanned                Boolean   @default(false)
+  banReason               String?
+  bannedAt                DateTime?
+  bannedBy                String?   @db.ObjectId
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 
@@ -162,6 +167,7 @@ model JobPosting {
   clientId    String     @db.ObjectId
   client      User       @relation("ClientJobs", fields: [clientId], references: [id], onDelete: Cascade)
   proposals   Proposal[]
+  recommendations ProposalRecommendation[] // AI shortlist rows for this job
   contract    Contract?
   milestones  Milestone[] @relation("JobMilestones") // client-defined, funded upfront via escrow
   // Whole-job escrow (alternative to per-milestone funding; only unfunded/funded used)
@@ -185,10 +191,28 @@ model Proposal {
   job         JobPosting     @relation(fields: [jobId], references: [id], onDelete: Cascade)
   freelancerId String        @db.ObjectId
   freelancer   User          @relation("FreelancerProposals", fields: [freelancerId], references: [id], onDelete: Cascade)
+  recommendation ProposalRecommendation? // AI fit score written by the Inngest job
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
   @@unique([jobId, freelancerId]) // one proposal per freelancer per job
+}
+
+// AI ranking of one proposal against its job — written by the Inngest recommendation job,
+// read by the client shortlist (score 0-100 + why). One row per proposal.
+model ProposalRecommendation {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  jobId      String   @db.ObjectId
+  job        JobPosting @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  proposalId String   @unique @db.ObjectId
+  proposal   Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  score      Int      // 0-100 fit score
+  summary    String?  // one-paragraph verdict
+  strengths  String[]
+  concerns   String[]
+  model      String   // OpenRouter model that produced this row
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model Contract {

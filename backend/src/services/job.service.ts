@@ -58,7 +58,8 @@ export async function listJobsService(query: { category?: string; skill?: string
 
   // Public browse — open + funded only (unfunded work stays invisible until escrow locks)
   const funded: Record<string, unknown> = { OR: [{ escrowStatus: "funded" }, { milestones: { some: { status: "funded" } } }] };
-  const where: Record<string, unknown> = { isOpen: true, AND: [funded] };
+  // Jobs posted by suspended clients disappear from public browse
+  const where: Record<string, unknown> = { isOpen: true, client: { is: { isBanned: false } }, AND: [funded] };
   if (query.category?.trim() && /^[a-f\d]{24}$/i.test(query.category.trim())) (where as Record<string, unknown>).categoryId = query.category.trim();
   if (query.skill?.trim()) (where as Record<string, unknown>).skills = { has: query.skill.trim() };
   if (query.budgetType?.trim()) (where as Record<string, unknown>).budgetType = query.budgetType.trim();
@@ -128,10 +129,12 @@ export async function listClientJobsService(clientId: string, query: { search?: 
 export async function getJobService(id: string, requester?: { id: string; role: string }) {
   const job = await prisma.jobPosting.findUnique({
     where: { id },
-    include: { category: true, client: { select: { id: true, name: true, image: true } }, contract: { select: { id: true } }, _count: { select: { proposals: true } } },
+    include: { category: true, client: { select: { id: true, name: true, image: true, isBanned: true } }, contract: { select: { id: true } }, _count: { select: { proposals: true } } },
   });
   if (!job) throw apiError("Job not found", 404, "NOT_FOUND");
   const isOwner = !!requester && (job.clientId === requester.id || requester.role === "admin");
+  // A suspended client's postings are hidden from everyone but the owner/admin
+  if (job.client.isBanned && !isOwner) throw apiError("Job not found", 404, "NOT_FOUND");
   const [milestones, proposals] = await Promise.all([
     prisma.milestone.findMany({
       where: isOwner ? { jobId: id } : { jobId: id, status: "funded" },
@@ -139,7 +142,7 @@ export async function getJobService(id: string, requester?: { id: string; role: 
       orderBy: { createdAt: "asc" },
     }),
     isOwner
-      ? prisma.proposal.findMany({ where: { jobId: id }, include: { freelancer: { select: { id: true, name: true, image: true, freelancerProfile: { select: { title: true, bio: true, skills: true, hourlyRate: true, location: true, website: true } } } } }, orderBy: { createdAt: "desc" } })
+      ? prisma.proposal.findMany({ where: { jobId: id, freelancer: { is: { isBanned: false } } }, include: { freelancer: { select: { id: true, name: true, image: true, freelancerProfile: { select: { title: true, bio: true, skills: true, hourlyRate: true, location: true, website: true } } } } }, orderBy: { createdAt: "desc" } })
       : [],
   ]);
   // Bidder reputation for the owner reviewing bids — one grouped query

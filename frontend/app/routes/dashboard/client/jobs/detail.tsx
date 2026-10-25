@@ -9,6 +9,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { ProposalDetail } from "@/components/globals/proposal/proposal-detail";
 import { JobMilestones } from "./components/job-milestones";
 import { JobMilestoneAdd } from "./components/job-milestone-add";
+import { ProposalRecommendations } from "./components/proposal-recommendations";
 import type { Route } from "./+types/detail";
 
 export function meta({}: Route.MetaArgs) {
@@ -94,6 +95,8 @@ export default function ClientJobDetail() {
               {!job.contract && job.escrowStatus !== "funded" ? <JobMilestoneAdd jobId={job.id} /> : null}
               {!job.milestones?.length && job.escrowStatus !== "funded" ? <p className="mt-2 text-xs text-zinc-400">No milestones yet — add them when posting or fund the budget directly.</p> : null}
             </div>
+
+            <ProposalRecommendations jobId={job.id} proposals={proposals} onSelect={setSelectedId} />
 
             <div className="rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm">
               <div className="flex items-center justify-between">

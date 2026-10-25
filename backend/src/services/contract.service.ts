@@ -3,7 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { apiError, logActivity } from "../lib/stripe-verify.js";
 import { notifyUser } from "../lib/notify.js";
 
-const PARTY_SELECT = { id: true, name: true, image: true } as const;
+const PARTY_SELECT = { id: true, name: true, image: true, isBanned: true } as const;
 const MILESTONE_SELECT = { id: true, title: true, description: true, amount: true, status: true, createdAt: true, updatedAt: true, deliverables: true, submissionNote: true, submittedAt: true } as const;
 
 // Owner accepts a pending bid — sequential writes, unique guards make retry safe
@@ -13,6 +13,10 @@ export async function acceptProposalService(userId: string, role: string, propos
   if (proposal.job.clientId !== userId && role !== "admin") throw apiError("Only the owner can accept", 403, "FORBIDDEN");
   if (proposal.status !== "pending") throw apiError("Only pending proposals can be accepted", 400, "PROPOSAL_LOCKED");
   if (proposal.job.contract) throw apiError("Job already contracted", 400, "JOB_CONTRACTED");
+
+  // A suspended freelancer cannot be hired — their pending bids are rejected at ban time
+  const bidder = await prisma.user.findUnique({ where: { id: proposal.freelancerId }, select: { isBanned: true } });
+  if (bidder?.isBanned) throw apiError("This freelancer's account is suspended — the proposal cannot be accepted", 400, "FREELANCER_BANNED");
 
   try {
     const contract = await prisma.contract.create({

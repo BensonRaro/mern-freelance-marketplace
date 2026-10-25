@@ -10,6 +10,7 @@ import { useLiveUpdates } from "@/lib/hooks/use-live-updates";
 import { FreelancerSidebar } from "./components/sidebar";
 import { VerifiedBadge } from "@/components/globals/feedback/verified-badge";
 import { NotificationBell } from "@/components/globals/feedback/notification-bell";
+import { SuspendedScreen } from "@/components/globals/feedback/suspended-screen";
 
 export default function FreelancerLayout() {
   const nav = useNavigate();
@@ -22,13 +23,14 @@ export default function FreelancerLayout() {
 
   const role = session?.user.role;
   const completed = status?.onboardingCompleted ?? (session?.user as unknown as { onboardingCompleted?: boolean })?.onboardingCompleted;
+  const banned = !!session?.user.isBanned;
 
   useEffect(() => {
     if (!sLoading && !session?.user) nav("/login", { replace: true });
     else if (!sLoading && session?.user && role === "client") nav("/dashboard/client", { replace: true });
     else if (!sLoading && session?.user && role !== "freelancer" && role !== "admin") nav("/", { replace: true });
-    else if (session?.user && role === "freelancer" && completed === false) nav("/onboarding", { replace: true });
-  }, [sLoading, session, role, completed, nav]);
+    else if (session?.user && role === "freelancer" && completed === false && !banned) nav("/onboarding", { replace: true });
+  }, [sLoading, session, role, completed, banned, nav]);
 
   if (sLoading) {
     return (
@@ -39,6 +41,8 @@ export default function FreelancerLayout() {
   }
   if (!session?.user) return null;
   if (role !== "freelancer" && role !== "admin") return null;
+  // Suspended accounts see the reason instead of the dashboard (writes are blocked server-side too)
+  if (banned) return <SuspendedScreen reason={session.user.banReason ?? null} onSignOut={() => out.mutate()} />;
   if (completed === false && role === "freelancer") return null;
 
   return (

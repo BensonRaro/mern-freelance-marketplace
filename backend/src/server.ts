@@ -6,8 +6,11 @@ import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import dotenv from "dotenv";
 import { ExpressAuth } from "@auth/express";
+import { serve } from "inngest/express";
+import { inngest, functions } from "./inngest/index.js";
 import { authConfig } from "./lib/auth.js";
 import { attachSession, requireAuth } from "./middlewares/auth.js";
+import { blockBannedWrites } from "./middlewares/ban.js";
 import authRoutes from "./routes/auth.routes.js";
 import onboardingRoutes from "./routes/onboarding.routes.js";
 import jobRoutes from "./routes/job.routes.js";
@@ -19,6 +22,7 @@ import contractRoutes from "./routes/contract.routes.js";
 import messageRoutes from "./routes/message.routes.js";
 import reviewRoutes from "./routes/review.routes.js";
 import userRoutes from "./routes/user.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import eventsRoutes from "./routes/events.routes.js";
 import webhookRoutes from "./routes/webhook.routes.js";
@@ -86,8 +90,14 @@ app.use("/api/auth", ExpressAuth(authConfig));
 // Legacy /auth kept for credentials (can be removed once frontend migrates to /api/auth)
 app.use("/auth", ExpressAuth(authConfig));
 
+// Inngest — durable background jobs (calls Inngest → our functions; no session needed)
+app.use("/api/inngest", serve({ client: inngest, functions }));
+
 // Attach session to res.locals for all subsequent routes (optional helper)
 app.use(attachSession);
+
+// Suspended accounts: reads stay available, every write is refused (auth routes stay open so they can sign out)
+app.use("/api", blockBannedWrites);
 
 // Onboarding — must be after attachSession so requireAuth can use it
 app.use("/api/onboarding", onboardingRoutes);
@@ -100,6 +110,7 @@ app.use("/api", contractRoutes);
 app.use("/api", messageRoutes);
 app.use("/api", reviewRoutes);
 app.use("/api", userRoutes);
+app.use("/api", adminRoutes);
 app.use("/api", notificationRoutes);
 app.use("/api/events", eventsRoutes);
 app.use("/api/categories", categoryRoutes);

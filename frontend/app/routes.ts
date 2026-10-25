@@ -31,6 +31,13 @@ export default [
     route("dashboard/freelancer/messages", "routes/dashboard/freelancer/messages.tsx"),
     route("dashboard/freelancer/settings", "routes/dashboard/freelancer/settings.tsx"),
   ]),
+  // admin dashboard — admin-role shell wraps all admin routes
+  layout("routes/dashboard/admin/layout.tsx", [
+    route("dashboard/admin", "routes/dashboard/admin/dashboard.tsx"),
+    route("dashboard/admin/users", "routes/dashboard/admin/users.tsx"),
+    route("dashboard/admin/activity-logs", "routes/dashboard/admin/activity-logs.tsx"),
+    route("dashboard/admin/settings", "routes/dashboard/admin/settings.tsx"),
+  ]),
   // auth — wrapped with layout that blocks logged-in users (except /auth/error)
   layout("routes/auth/layout.tsx", [
     route("login", "routes/auth/login.tsx"),

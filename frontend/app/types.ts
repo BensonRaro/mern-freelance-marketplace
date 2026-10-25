@@ -70,6 +70,26 @@ export type ChatMessage = {
   sender: { id: string; name: string | null; image: string | null };
 };
 
+// AI proposal shortlist — fit score + rationale per bid (written by the Inngest job)
+export type ProposalRecommendation = {
+  proposalId: string;
+  score: number; // 0-100
+  summary: string;
+  strengths: string[];
+  concerns: string[];
+};
+
+// One job's shortlist — analyzed < total means a background run is still scoring bids
+export type RecommendationBoard = {
+  jobId: string;
+  total: number;
+  analyzed: number;
+  truncated: boolean;
+  model: string | null;
+  updatedAt: string | null;
+  recommendations: ProposalRecommendation[];
+};
+
 // Notifications inbox — mirrors backend Notification model (per-user, dropdown source)
 export type Notification = {
   id: string;

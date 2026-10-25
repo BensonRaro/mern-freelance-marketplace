@@ -64,6 +64,11 @@ export function ContractList({ contracts, isLoading, isError, viewerRole, emptyH
             <p className="mt-1 text-xs text-zinc-500">
               {money(funded.reduce((s, m) => s + m.amount, 0))} of {money(total)} escrow locked • {c.milestones.length} milestone{c.milestones.length === 1 ? "" : "s"} • since {new Date(c.createdAt).toLocaleDateString()}
             </p>
+            {other.isBanned ? (
+              <p className="mt-2 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-700">
+                The other party on this contract is suspended, so they cannot act on it. Escrow stays locked — contact support if the work needs a hand-off.
+              </p>
+            ) : null}
             <ContractMilestones contractId={c.id} milestones={c.milestones} viewerRole={viewerRole} jobFunded={c.job.escrowStatus === "funded"} isCompleted={c.isCompleted} />
             <ContractReviews contractId={c.id} milestones={c.milestones} isCompleted={c.isCompleted} viewerRole={viewerRole} />
           </li>

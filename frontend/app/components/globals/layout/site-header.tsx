@@ -9,6 +9,7 @@ export function SiteHeader() {
   const out = useSignout();
   const u = session?.user as unknown as { role?: string; stripeVerified?: boolean; stripePaymentVerified?: boolean } | undefined;
   const verified = u?.role === "client" ? !!u.stripePaymentVerified : u?.role === "freelancer" ? !!u.stripeVerified : false;
+  const dashboard = u?.role === "admin" ? "/dashboard/admin" : u?.role === "client" ? "/dashboard/client" : u?.role === "freelancer" ? "/dashboard/freelancer" : "/";
 
   return (
     <header className="sticky top-0 z-10 border-b border-zinc-100 bg-white/80 backdrop-blur">
@@ -37,6 +38,9 @@ export function SiteHeader() {
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900" />
           ) : session?.user ? (
             <>
+              <Link to={dashboard} className="hidden text-sm font-medium text-zinc-600 hover:text-zinc-900 sm:block">
+                Dashboard
+              </Link>
               <div className="hidden text-right sm:block">
                 <div className="flex items-center justify-end gap-1 text-sm font-medium leading-none">{session.user.name ?? session.user.email} {verified ? <VerifiedBadge size={12} /> : null}</div>
                 <div className="text-xs capitalize text-zinc-500">{session.user.role} {verified ? "• Verified" : ""} • {session.user.email}</div>

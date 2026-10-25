@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { getJobError } from "@/lib/hooks/use-jobs";
 import type { Milestone } from "@/types";
 
-export type ContractParty = { id: string; name: string | null; image: string | null };
+export type ContractParty = { id: string; name: string | null; image: string | null; isBanned?: boolean };
 
 export type Contract = {
   id: string;

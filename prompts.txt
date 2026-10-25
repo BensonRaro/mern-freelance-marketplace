@@ -110,3 +110,12 @@ on job click user should be redirected to job details page, if not logged in red
 Freelancer should be able to view client details e.g money spent, comments left by other freelancers - will build these next. Let use a sheet just like when display freelancer details - we can use client name or image as click object e.g by {client} as seen on the job cards.
 
 Now build freelancer comment section. Freelancer should be able to add a review just like clients.
+
+Building admin dashboard - let start with the sidebar which should links such as dashboard, users, activity logs and settings
+
+Now admin should be able to ban/unban client or freelancer and provide a reason(a reason should be displayed on the user's page why they were banned). Also they shouldn't be able to create proposals or jobs, deny them all CRUD functionalities. Also they should not appear on any page display other items, either it's there jobs or proposals. Also we need to handle a situation where there is ongoing jobs - choose the best way. And other scenario due to banning a user
+
+Integrate inngest: 
+
+I want build a freelancer proposals recommendation section for the clients. We will use openrouter api. Use google/gemma-4-26b-a4b-it:free
+api key already added.

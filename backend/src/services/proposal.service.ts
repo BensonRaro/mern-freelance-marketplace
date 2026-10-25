@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { apiError, logActivity } from "../lib/stripe-verify.js";
 import { notifyUser } from "../lib/notify.js";
 import { summariesForIds } from "./review.service.js";
+import { queueRecommendations } from "./recommendation.service.js";
 import type { CreateProposalInput } from "../validators/proposal.validator.js";
 
 // Public freelancer identity + profile for client review (no contact info, no payout data)
@@ -16,9 +17,11 @@ const FREELANCER_SELECT = {
 // Verified freelancer bids on an open, uncontracted job — dollars in, cents stored
 export async function createProposalService(userId: string, role: string, input: CreateProposalInput) {
   if (role !== "freelancer" && role !== "admin") throw apiError("Only freelancers can propose", 403, "FORBIDDEN");
-  const job = await prisma.jobPosting.findUnique({ where: { id: input.jobId }, include: { contract: { select: { id: true } }, milestones: { where: { status: "funded" }, select: { id: true }, take: 1 } } });
+  const job = await prisma.jobPosting.findUnique({ where: { id: input.jobId }, include: { contract: { select: { id: true } }, client: { select: { isBanned: true } }, milestones: { where: { status: "funded" }, select: { id: true }, take: 1 } } });
   if (!job) throw apiError("Job not found", 404, "NOT_FOUND");
   if (!job.isOpen) throw apiError("Job is closed to new proposals", 400, "JOB_CLOSED");
+  // Suspended clients' postings are closed on ban — a closed job takes no new bids
+  if (job.client.isBanned) throw apiError("This job is no longer accepting proposals", 400, "JOB_CLOSED");
   if (job.contract) throw apiError("Job already contracted", 400, "JOB_CONTRACTED");
   // Bids open only on funded work — unfunded jobs stay invisible until escrow is locked
   if (job.escrowStatus !== "funded" && job.milestones.length === 0) throw apiError("Client hasn't funded escrow yet — proposals open once funded", 400, "JOB_UNFUNDED");
@@ -37,6 +40,8 @@ export async function createProposalService(userId: string, role: string, input:
       entityId: proposal.id,
       data: { proposalId: proposal.id, jobId: input.jobId, bidAmount: proposal.bidAmount },
     });
+    // Refresh the client's AI shortlist in the background (best-effort — never fails the bid)
+    await queueRecommendations(input.jobId);
     return proposal;
   } catch (err) {
     // One proposal per freelancer per job (@@unique) — race-safe via P2002
@@ -60,7 +65,7 @@ export async function listJobProposalsService(userId: string, role: string, jobI
   if (!job) throw apiError("Job not found", 404, "NOT_FOUND");
   if (job.clientId !== userId && role !== "admin") throw apiError("Only the owner can review proposals", 403, "FORBIDDEN");
   const proposals = await prisma.proposal.findMany({
-    where: { jobId },
+    where: { jobId, freelancer: { is: { isBanned: false } } },
     include: { freelancer: { select: FREELANCER_SELECT } },
     orderBy: { createdAt: "desc" },
   });
@@ -70,7 +75,8 @@ export async function listJobProposalsService(userId: string, role: string, jobI
 // Client inbox — every bid across owned jobs, newest first (single query, no N+1)
 export async function listClientProposalsService(userId: string) {
   const proposals = await prisma.proposal.findMany({
-    where: { job: { clientId: userId } },
+    // Suspended bidders disappear from client inboxes (their pending bids are rejected on ban)
+    where: { job: { clientId: userId }, freelancer: { is: { isBanned: false } } },
     include: {
       job: { select: { id: true, title: true, isOpen: true } },
       freelancer: { select: FREELANCER_SELECT },

@@ -14,6 +14,9 @@ async function requireUser({ req }: { req: unknown }) {
     authConfig,
   );
   if (!session?.user) throw new UploadThingError("Unauthorized");
+  // Suspended accounts cannot upload (uploads are mounted before the global write guard)
+  const banned = (session.user as unknown as { isBanned?: boolean }).isBanned;
+  if (banned) throw new UploadThingError("Account suspended");
   const userId = (session.user as unknown as { id: string }).id;
   return { userId, email: session.user.email ?? "" };
 }

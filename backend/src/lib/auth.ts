@@ -103,13 +103,16 @@ export const authConfig: ExpressAuthConfig = {
         try {
           const dbUser = await prisma.user.findUnique({
             where: { id: token.sub as string },
-            select: { onboardingCompleted: true, role: true, name: true, image: true, stripeVerified: true, stripePaymentVerified: true },
+            select: { onboardingCompleted: true, role: true, name: true, image: true, stripeVerified: true, stripePaymentVerified: true, isBanned: true, banReason: true },
           });
           if (dbUser) {
             const isAdmin = dbUser.role === "admin";
             (token as unknown as Record<string, unknown>).onboardingCompleted = isAdmin ? true : dbUser.onboardingCompleted;
             (token as unknown as Record<string, unknown>).stripeVerified = dbUser.stripeVerified;
             (token as unknown as Record<string, unknown>).stripePaymentVerified = dbUser.stripePaymentVerified;
+            // Moderation state refreshed live so bans apply without re-login
+            (token as unknown as Record<string, unknown>).isBanned = dbUser.isBanned;
+            (token as unknown as Record<string, unknown>).banReason = dbUser.banReason;
             // keep name/image in token in sync with DB
             if (dbUser.name) (token as unknown as Record<string, unknown>).name = dbUser.name;
             if (dbUser.image) (token as unknown as Record<string, unknown>).picture = dbUser.image;
@@ -136,6 +139,11 @@ export const authConfig: ExpressAuthConfig = {
           (t.stripeVerified as boolean) ?? false;
         (session.user as unknown as Record<string, unknown>).stripePaymentVerified =
           (t.stripePaymentVerified as boolean) ?? false;
+        // Moderation state drives the suspended-account UI and the write guard
+        (session.user as unknown as Record<string, unknown>).isBanned =
+          (t.isBanned as boolean) ?? false;
+        (session.user as unknown as Record<string, unknown>).banReason =
+          (t.banReason as string | null) ?? null;
         // Google image lives in token.picture (Auth.js maps profile.picture → token.picture)
         const pic = (t.picture as string) ?? (t.image as string);
         if (pic)

@@ -14,7 +14,8 @@ export async function summariesForIds(ids: string[]): Promise<Record<string, Rat
   if (!uniq.length) return {};
   const rows = await prisma.review.groupBy({
     by: ["targetId"],
-    where: { targetId: { in: uniq } },
+    // Suspended authors' ratings no longer count toward public reputation
+    where: { targetId: { in: uniq }, author: { is: { isBanned: false } } },
     _avg: { rating: true },
     _count: { _all: true },
   });
@@ -77,7 +78,7 @@ export async function ratingSummaryService(targetId: string) {
 // Public recent reviews with author context (testimonials on proposals)
 export async function listUserReviewsService(targetId: string, limit?: number) {
   return prisma.review.findMany({
-    where: { targetId },
+    where: { targetId, author: { is: { isBanned: false } } },
     include: { author: { select: AUTHOR_SELECT } },
     orderBy: { createdAt: "desc" },
     take: Math.min(Math.max(Number(limit) || 5, 1), 10),
